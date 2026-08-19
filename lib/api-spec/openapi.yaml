@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: smart-assignment
+    description: Smart assignment operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /smart-assignment/task:
+    get:
+      operationId: getSmartAssignmentTask
+      tags: [smart-assignment]
+      summary: Get the task currently ready for smart assignment
+      responses:
+        "200":
+          description: Task details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentTask"
+  /smart-assignment/candidates:
+    get:
+      operationId: getAssignmentCandidates
+      tags: [smart-assignment]
+      summary: Rank candidates using the verified candidate-ranking engine
+      responses:
+        "200":
+          description: Ranked candidate recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignmentCandidate"
+  /smart-assignment/assign:
+    post:
+      operationId: assignSmartAssignment
+      tags: [smart-assignment]
+      summary: Assign the task and update workload and risk state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentInput"
+      responses:
+        "200":
+          description: Updated assignment state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentResult"
+        "409":
+          description: Candidate can no longer safely accept the task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /smart-assignment/dashboard:
+    get:
+      operationId: getAssignmentDashboard
+      tags: [smart-assignment]
+      summary: Get dashboard workload and assignment summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +97,71 @@ components:
           type: string
       required:
         - status
+    AssignmentTask:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        priority: { type: string }
+        deadlineHours: { type: number }
+        estimatedEffortHours: { type: number }
+        ownerId: { type: ["string", "null"] }
+        ownerName: { type: ["string", "null"] }
+        risk: { type: string }
+      required: [id, title, priority, deadlineHours, estimatedEffortHours, ownerId, ownerName, risk]
+    AssignmentCandidate:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        initials: { type: string }
+        role: { type: string }
+        recommendationScore: { type: number }
+        skillMatch: { type: number }
+        availability: { type: number }
+        workloadBalance: { type: number }
+        deadlineSafety: { type: number }
+        currentWorkloadHours: { type: number }
+        projectedWorkloadHours: { type: number }
+        capacityHours: { type: number }
+        status: { type: string }
+        explanation: { type: string }
+        strengths:
+          type: array
+          items: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+      required: [id, name, initials, role, recommendationScore, skillMatch, availability, workloadBalance, deadlineSafety, currentWorkloadHours, projectedWorkloadHours, capacityHours, status, explanation, strengths, warnings]
+    AssignmentInput:
+      type: object
+      properties:
+        candidateId: { type: string }
+      required: [candidateId]
+    AssignmentResult:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/AssignmentTask"
+        candidate:
+          $ref: "#/components/schemas/AssignmentCandidate"
+        dashboard:
+          $ref: "#/components/schemas/DashboardSummary"
+        message: { type: string }
+      required: [task, candidate, dashboard, message]
+    DashboardSummary:
+      type: object
+      properties:
+        activeTasks: { type: number }
+        assignedTasks: { type: number }
+        atRiskTasks: { type: number }
+        teamCapacityPercent: { type: number }
+        workloadChangeHours: { type: number }
+        lastAction: { type: ["string", "null"] }
+      required: [activeTasks, assignedTasks, atRiskTasks, teamCapacityPercent, workloadChangeHours, lastAction]
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
 
